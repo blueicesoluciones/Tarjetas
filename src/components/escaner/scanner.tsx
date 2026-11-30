@@ -110,7 +110,10 @@ export function Scanner() {
   return (
     <div className="flex flex-1 flex-col gap-4">
       <div className="relative overflow-hidden rounded-3xl bg-black">
-        <div id={ELEMENT_ID} className="aspect-square w-full [&_video]:!h-full [&_video]:!w-full [&_video]:object-cover" />
+        {/* El video va en su proporción real: si se recorta con CSS (object-cover), la
+            librería calcula mal la zona a leer, la imagen le llega deformada y sin
+            lector nativo (iPhone) no reconoce ningún QR. */}
+        <div id={ELEMENT_ID} className="min-h-64 w-full [&_video]:block [&_video]:w-full" />
         {status === "starting" ? (
           <p className="absolute inset-0 flex items-center justify-center text-sm text-white/70">Abriendo cámara…</p>
         ) : null}
