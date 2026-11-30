@@ -47,12 +47,23 @@ export function Scanner() {
         scannerRef.current = new Html5Qrcode(ELEMENT_ID, {
           verbose: false,
           formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
-          useBarCodeDetectorIfSupported: false,
+          // Lector nativo del teléfono (Android/Chrome) cuando existe: lee mucho
+          // mejor códigos en pantallas con brillo o reflejos. Si no, el de la librería.
+          experimentalFeatures: { useBarCodeDetectorIfSupported: true },
         });
       }
       await scannerRef.current.start(
         { facingMode: "environment" },
-        { fps: 10, qrbox: (w, h) => ({ width: Math.floor(Math.min(w, h) * 0.7), height: Math.floor(Math.min(w, h) * 0.7) }) },
+        {
+          fps: 15,
+          // Área de lectura amplia: el QR no tiene que quedar perfectamente centrado.
+          qrbox: (w, h) => {
+            const side = Math.floor(Math.min(w, h) * 0.85);
+            return { width: side, height: side };
+          },
+          // Más resolución que la de fábrica (640×480): los QR de Wallet son densos.
+          videoConstraints: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
+        },
         onDecode,
         () => {},
       );

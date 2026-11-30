@@ -33,7 +33,7 @@ export async function selectedPanelBranch(branches: Branch[]): Promise<Branch | 
   return branches.find((b) => b.id === id) ?? null;
 }
 
-/** Sede elegida en el escáner por el dueño (solo sedes activas). */
+/** Sede elegida en el escáner por el dueño o un cajero sin sede fija (solo sedes activas). */
 export async function selectedScannerBranch(branches: Branch[]): Promise<Branch | null> {
   const id = (await cookies()).get(SCANNER_BRANCH_COOKIE)?.value;
   return branches.find((b) => b.id === id && b.is_active) ?? null;
@@ -44,12 +44,20 @@ export function branchNames(branches: Branch[]): Map<string, string> {
   return new Map(branches.map((b) => [b.id, b.name]));
 }
 
+/** El cajero sin sede asignada (personal que rota) elige en el escáner dónde está. */
+export function choosesScannerBranch(profile: { role: string; branch_id: string | null }): boolean {
+  return profile.role !== "cashier" || !profile.branch_id;
+}
+
 /**
- * Sede que se envía a add_stamp / redeem_*: la elegida en el escáner por el dueño,
- * si sigue activa en su negocio. Al cajero la base de datos le pone la suya.
+ * Sede que se envía a add_stamp / redeem_*: la elegida en el escáner, si sigue
+ * activa en su negocio. Al cajero con sede fija la base de datos le pone la suya.
  */
-export async function scannerBranchId(businessId: string | null, role: string): Promise<string | null> {
-  if (!businessId || role === "cashier") return null;
+export async function scannerBranchId(
+  businessId: string | null,
+  profile: { role: string; branch_id: string | null },
+): Promise<string | null> {
+  if (!businessId || !choosesScannerBranch(profile)) return null;
   const id = (await cookies()).get(SCANNER_BRANCH_COOKIE)?.value;
   if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return null;
   const { data } = await createAdminClient()

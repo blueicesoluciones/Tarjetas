@@ -82,7 +82,7 @@ export function CreateUserForm({
           <label className="space-y-2 text-sm">
             <span className="font-medium">Sede</span>
             <select name="branchId" defaultValue="" className="block h-9 w-full rounded-lg border bg-background px-2">
-              <option value="">Sin sede</option>
+              <option value="">Sin sede fija (la elige en el escáner)</option>
               {branches.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}

@@ -831,7 +831,7 @@ Trabajar **una tarea a la vez**, con commit al terminar cada una. Cada fase tien
 
 Al bajar a un plan sin fondo con imagen, la tarjeta vuelve a color sólido. Al bajar de Pro, las sedes se conservan en el historial pero se ocultan los selectores.
 
-**Multisede (tablas):** `branches` (business_id, name, address, logo_url, is_active; se desactivan, no se borran), `profiles.branch_id` (solo cajeros) y `stamp_events.branch_id`. `add_stamp`, `redeem_reward` y `redeem_milestone` reciben `p_branch_id` opcional: al cajero se le pone siempre su sede; el dueño la elige en el escáner.
+**Multisede (tablas):** `branches` (business_id, name, address, logo_url, is_active; se desactivan, no se borran), `profiles.branch_id` (solo cajeros) y `stamp_events.branch_id`. `add_stamp`, `redeem_reward` y `redeem_milestone` reciben `p_branch_id` opcional: al cajero con sede asignada se le pone siempre la suya; el dueño y el cajero **sin sede fija** (personal que rota entre sedes) la eligen en el selector del escáner, que siempre se muestra y avisa si no han elegido.
 
 **Diseño del sello (Medium y Pro):** `programs.stamp_icon` (`check` | `star` | `heart` | `image`) y `programs.stamp_image_url` (PNG recortado en círculo; «Usar el logo de mi negocio» lo pone completo sobre un círculo blanco). Se elige en Mi tarjeta → «Sellos» (`/panel/programa/sello`); cada cambio sube `design_version` y sincroniza Wallet. Sin el plan se dibuja el chulo (`resolveStampStyle`). Los sellos van en una fila hasta 5, en dos de 6 a 12 y en tres desde 13 (`stampGrid`), y los círculos con premio (intermedio o final) llevan un regalo.
 

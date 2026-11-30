@@ -4,14 +4,16 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { getStaffContext } from "@/lib/auth/staff";
-import { PANEL_BRANCH_COOKIE, SCANNER_BRANCH_COOKIE } from "@/lib/branches";
+import { choosesScannerBranch, PANEL_BRANCH_COOKIE, SCANNER_BRANCH_COOKIE } from "@/lib/branches";
 
 const valueSchema = z.union([z.literal(""), z.guid()]);
 
 /** Guarda la sede elegida (la valida cada página contra las del negocio). */
 async function setBranchCookie(name: string, formData: FormData) {
   const ctx = await getStaffContext();
-  if (!ctx || ctx.profile.role === "cashier") return;
+  if (!ctx) return;
+  // El panel es solo del dueño; en el escáner también elige el cajero sin sede fija.
+  if (name === PANEL_BRANCH_COOKIE ? ctx.profile.role === "cashier" : !choosesScannerBranch(ctx.profile)) return;
   const parsed = valueSchema.safeParse(String(formData.get("branchId") ?? ""));
   if (!parsed.success) return;
   const store = await cookies();

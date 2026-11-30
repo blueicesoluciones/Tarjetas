@@ -76,7 +76,7 @@ export default async function TeamPage() {
                     <TableCell>{ROLE_LABEL[p.role]}</TableCell>
                     {branches.length > 0 ? (
                       <TableCell className="text-muted-foreground">
-                        {p.role === "cashier" ? (p.branch_id ? names.get(p.branch_id) : "Sin sede") : "Todas"}
+                        {p.role === "cashier" ? (p.branch_id ? names.get(p.branch_id) : "Elige en el escáner") : "Todas"}
                       </TableCell>
                     ) : null}
                     <TableCell className="text-muted-foreground">

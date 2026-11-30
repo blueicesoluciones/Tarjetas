@@ -32,7 +32,7 @@ export async function runCardRpc(
   if (!ctx) return jsonError("No autorizado", 401);
 
   const supabase = await createClient();
-  const branchId = opts.withBranch ? await scannerBranchId(ctx.businessId, ctx.profile.role) : null;
+  const branchId = opts.withBranch ? await scannerBranchId(ctx.businessId, ctx.profile) : null;
   const { data, error } = await supabase.rpc(fn, branchId ? { ...args, p_branch_id: branchId } : args);
   if (error) {
     const e = translateDbError(error);

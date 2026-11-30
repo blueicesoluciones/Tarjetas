@@ -11,7 +11,7 @@ import { RegisterServiceWorker } from "@/components/escaner/register-sw";
 import { BranchSelect } from "@/components/staff/branch-select";
 import { getBusinessWithProgram } from "@/lib/auth/business";
 import { requireStaff } from "@/lib/auth/staff";
-import { branchesForPlan, selectedScannerBranch } from "@/lib/branches";
+import { branchesForPlan, choosesScannerBranch, selectedScannerBranch } from "@/lib/branches";
 
 export const metadata: Metadata = {
   title: "Escáner",
@@ -27,13 +27,15 @@ export default async function ScannerLayout({ children }: LayoutProps<"/escaner"
   const { business } = await getBusinessWithProgram(ctx.businessId!);
   if (!business) notFound();
   const canUsePanel = ctx.profile.role !== "cashier";
-  // Multisede: el cajero sella en su sede; el dueño elige desde cuál está sellando.
+  // Multisede: el cajero con sede fija sella en la suya; el dueño y el cajero sin
+  // sede (personal que rota) eligen desde cuál están sellando.
   const branches = (await branchesForPlan(business.id, business.plan)).filter(
     (b) => b.is_active || b.id === ctx.profile.branch_id,
   );
   const cashierBranch =
     ctx.profile.role === "cashier" ? (branches.find((b) => b.id === ctx.profile.branch_id) ?? null) : null;
-  const ownerBranch = canUsePanel ? await selectedScannerBranch(branches) : null;
+  const choosesBranch = choosesScannerBranch(ctx.profile);
+  const chosenBranch = choosesBranch ? await selectedScannerBranch(branches) : null;
 
   return (
     <div className="flex min-h-dvh flex-col bg-ink text-paper">
@@ -63,17 +65,21 @@ export default async function ScannerLayout({ children }: LayoutProps<"/escaner"
           </button>
         </form>
       </header>
-      {canUsePanel && branches.length > 0 ? (
+      {choosesBranch && branches.some((b) => b.is_active) ? (
         <div className="flex flex-wrap items-center gap-2 px-4 pb-3 text-white/80">
           <BranchSelect
             action={setScannerBranch}
-            branches={branches.map((b) => ({ id: b.id, name: b.name, isActive: b.is_active }))}
-            selectedId={ownerBranch?.id ?? null}
+            branches={branches.filter((b) => b.is_active).map((b) => ({ id: b.id, name: b.name, isActive: b.is_active }))}
+            selectedId={chosenBranch?.id ?? null}
             allLabel="Elige la sede donde estás"
             label="Sede donde estás sellando"
             selectClassName="h-9 max-w-64 rounded-lg border border-white/20 bg-white/10 px-2 text-sm text-paper [&>option]:text-ink"
           />
-          {!ownerBranch ? <span className="text-xs text-white/60">Los sellos quedarán sin sede.</span> : null}
+          {!chosenBranch ? (
+            <span className="rounded-md bg-amber-400/90 px-2 py-0.5 text-xs font-medium text-ink">
+              Elige tu sede: si no, los sellos quedan sin sede.
+            </span>
+          ) : null}
         </div>
       ) : null}
       <OfflineBanner />

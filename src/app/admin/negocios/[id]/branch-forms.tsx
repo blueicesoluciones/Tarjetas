@@ -127,7 +127,7 @@ export function CashierBranchSelect({
       }}
       className="h-8 rounded-md border bg-background px-2 text-sm"
     >
-      <option value="">Sin sede</option>
+      <option value="">Sin sede fija (la elige en el escáner)</option>
       {branches
         .filter((b) => b.isActive || b.id === branchId)
         .map((b) => (
