@@ -65,6 +65,15 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // Enlace para crear la contraseña del staff: también es una credencial.
+        source: "/clave/:path*",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Cache-Control", value: "private, no-store" },
+        ],
+      },
+      {
         source: "/escaner/sw.js",
         headers: [
           { key: "Cache-Control", value: "no-cache" },

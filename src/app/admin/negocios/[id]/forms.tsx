@@ -6,9 +6,9 @@ import { BusinessFields, type BusinessDefaults } from "@/components/admin/busine
 import { Field } from "@/components/admin/fields";
 import { FormStatus } from "@/components/admin/form-status";
 import { ProgramFields, type ProgramDefaults } from "@/components/admin/program-fields";
+import { AccessLinkCard } from "@/components/staff/access-link-card";
 import { Button } from "@/components/ui/button";
 import {
-  changeUserPassword,
   createBusinessUser,
   deleteBusiness,
   updateBusiness,
@@ -66,7 +66,6 @@ export function CreateUserForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Nombre completo" name="full_name" required maxLength={80} />
         <Field label="Email (usuario para ingresar)" name="email" type="email" required autoComplete="off" />
-        <Field label="Contraseña" name="password" type="text" required minLength={8} autoComplete="new-password" />
         <label className="space-y-2 text-sm">
           <span className="font-medium">Rol</span>
           <select
@@ -94,33 +93,10 @@ export function CreateUserForm({
         ) : null}
       </div>
       <FormStatus error={state.error} success={state.success} />
+      {state.link ? <AccessLinkCard link={state.link} /> : null}
       <Button type="submit" variant="outline" disabled={pending}>
         {pending ? "Creando…" : "Crear usuario"}
       </Button>
-    </form>
-  );
-}
-
-export function ChangePasswordForm({ userId }: { userId: string }) {
-  const [state, action, pending] = useActionState<AdminFormState, FormData>(changeUserPassword, {});
-  return (
-    <form action={action} className="flex flex-wrap items-center gap-2" key={state.success ?? "pw"}>
-      <input type="hidden" name="userId" value={userId} />
-      <input
-        name="password"
-        type="text"
-        required
-        minLength={8}
-        placeholder="Nueva contraseña"
-        autoComplete="new-password"
-        aria-label="Nueva contraseña"
-        className="h-8 w-44 rounded-md border bg-background px-2 text-sm"
-      />
-      <Button type="submit" size="sm" variant="outline" disabled={pending}>
-        {pending ? "…" : "Cambiar"}
-      </Button>
-      {state.error ? <span className="text-xs text-destructive">{state.error}</span> : null}
-      {state.success ? <span className="text-xs text-emerald-700">{state.success}</span> : null}
     </form>
   );
 }

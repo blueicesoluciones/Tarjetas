@@ -10,7 +10,8 @@ import { writeAudit } from "@/lib/audit";
 import { ACTING_BUSINESS_COOKIE, getStaffContext } from "@/lib/auth/staff";
 import { planFeatures } from "@/lib/plans";
 import { cashierLimitError } from "@/lib/plans-server";
-import { createStaffUser, deleteCashierUser, setStaffPassword, staffPasswordSchema, staffUserSchema } from "@/lib/staff-users";
+import { createAccessLink, type AccessLinkResult } from "@/lib/staff-access-links";
+import { createStaffUser, deleteCashierUser, staffUserSchema } from "@/lib/staff-users";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ensureProgramEverywhere, googleWallet, syncProgramCards } from "@/lib/wallet";
 import { expireGoogleWalletObject } from "@/lib/wallet/google";
@@ -20,6 +21,8 @@ export interface AdminFormState {
   error?: string;
   success?: string;
   createdId?: string;
+  /** Enlace para que la persona cree su contraseña (se manda por WhatsApp). */
+  link?: AccessLinkResult;
 }
 
 async function requireSuperAdmin() {
@@ -99,7 +102,6 @@ export async function createBusiness(_prev: AdminFormState, formData: FormData):
   const owner = await createStaffUser({
     full_name: d.owner_name,
     email: d.owner_email,
-    password: d.owner_password,
     role: "owner",
     businessId: business.id,
   });
@@ -123,9 +125,11 @@ export async function createBusiness(_prev: AdminFormState, formData: FormData):
       error: `Negocio creado, pero no se pudo crear el dueño: ${owner.error}. Puedes crearlo desde el detalle.`,
     };
   }
+  const invite = await inviteLink(owner.userId, ctx.userId, business.id);
   return {
     createdId: business.id,
-    success: `Negocio creado. El dueño ya puede ingresar en /login con ${d.owner_email} y la contraseña que definiste.`,
+    success: "Negocio creado. Mándale al dueño este enlace por WhatsApp para que cree su contraseña.",
+    ...invite,
   };
 }
 
@@ -285,34 +289,45 @@ export async function createBusinessUser(businessId: string, _prev: AdminFormSta
     metadata: { role: parsed.data.role, email: parsed.data.email, branch_id: branchId || null },
   });
   revalidatePath(`/admin/negocios/${id}`);
-  return { success: `Usuario creado. Puede ingresar en /login con ${parsed.data.email}.` };
+  const invite = await inviteLink(result.userId, ctx.userId, id);
+  return { success: "Usuario creado. Mándale este enlace por WhatsApp para que cree su contraseña.", ...invite };
 }
 
-const passwordFormSchema = z.object({ userId: z.guid(), password: staffPasswordSchema });
+/** Enlace de invitación de un usuario recién creado (con su auditoría). */
+async function inviteLink(userId: string, actorId: string, businessId: string): Promise<Pick<AdminFormState, "link" | "error">> {
+  const res = await createAccessLink({ userId, purpose: "invite", createdBy: actorId });
+  if (!res.ok) return { error: `${res.error}. Genéralo desde el detalle del negocio.` };
+  await writeAudit({ businessId, actorId, action: "staff.access_link", entityType: "profile", entityId: userId, metadata: { purpose: "invite" } });
+  return { link: res.link };
+}
 
-export async function changeUserPassword(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
+/**
+ * Enlace para que el usuario cree (si nunca ha ingresado) o cambie su contraseña.
+ * El super admin nunca escribe ni ve contraseñas.
+ */
+export async function createUserAccessLink(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
   const ctx = await requireSuperAdmin();
-  const parsed = passwordFormSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  const parsed = z.object({ userId: z.guid() }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: "Usuario no encontrado" };
+  return accessLinkFor(parsed.data.userId, ctx.userId);
+}
 
-  const { data: profile } = await createAdminClient()
-    .from("profiles")
-    .select("id, business_id, role")
-    .eq("id", parsed.data.userId)
-    .maybeSingle<{ id: string; business_id: string | null; role: string }>();
-  if (!profile || profile.role === "super_admin") return { error: "Usuario no encontrado" };
-
-  const error = await setStaffPassword(profile.id, parsed.data.password);
-  if (error) return { error: `No se pudo cambiar la contraseña: ${error}` };
-
+async function accessLinkFor(userId: string, actorId: string): Promise<AdminFormState> {
+  const admin = createAdminClient();
+  const { data: user } = await admin.auth.admin.getUserById(userId);
+  const purpose = user.user?.last_sign_in_at ? "reset" : "invite";
+  const res = await createAccessLink({ userId, purpose, createdBy: actorId });
+  if (!res.ok) return { error: res.error };
+  const { data: profile } = await admin.from("profiles").select("business_id").eq("id", userId).maybeSingle<{ business_id: string | null }>();
   await writeAudit({
-    businessId: profile.business_id,
-    actorId: ctx.userId,
-    action: "staff.password_reset",
+    businessId: profile?.business_id ?? null,
+    actorId,
+    action: "staff.access_link",
     entityType: "profile",
-    entityId: profile.id,
+    entityId: userId,
+    metadata: { purpose },
   });
-  return { success: "Contraseña actualizada" };
+  return { link: res.link };
 }
 
 const activeSchema = z.object({ userId: z.guid(), active: z.enum(["true", "false"]) });

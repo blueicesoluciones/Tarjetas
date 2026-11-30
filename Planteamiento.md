@@ -36,7 +36,7 @@ Plataforma SaaS multi-negocio (multi-tenant) que se vende a emprendimientos (caf
 | Base de datos | Supabase plan Free |
 | Dominio | `https://stamp.blueicesoluciones.com` (subdominio de blueicesoluciones.com, DNS en Hostinger con CNAME a Vercel; `NEXT_PUBLIC_APP_URL` apunta ahí). `tarjetas-neon.vercel.app` (`LEGACY_HOSTS` en `src/lib/domains.ts`) sigue activo en Vercel **sin redirección de Vercel**: sus páginas redirigen al dominio nuevo desde `next.config.ts`, pero `/api/*` sigue respondiendo porque los pases de Apple ya emitidos tienen ahí su `webServiceURL`. Una baja de registro que llega por la dirección vieja se ignora (el iPhone se da de baja en la vieja y se registra en la nueva en cualquier orden, y ambas comparten la tabla; si el cliente de verdad quitó el pase, APNs responde 410 y el registro se borra solo). Cada consulta por la dirección vieja queda en auditoría (`wallet.apple_legacy_host`). En /admin, «Cambio de dominio» muestra cuántas tarjetas de iPhone usaron la dirección vieja en los últimos 14 días y el botón «Actualizar todas las tarjetas» manda un pase nuevo (con la dirección nueva) a todos. Cuando esté en 0 y hayan pasado 14 días desde la actualización general, se quita el dominio viejo de Vercel y de `LEGACY_HOSTS` |
 | Pagos (cobro a negocios) | Fuera de alcance por ahora (Fase 6) |
-| Emails | **No se envían correos.** El super admin crea todos los usuarios (dueños y cajeros) con email y contraseña y se los entrega |
+| Emails | **No se envían correos.** El super admin crea los usuarios (dueños y cajeros) solo con nombre y email, **sin contraseña**: la app genera un enlace de invitación de un solo uso (`/clave/[token]`, vence en 72 h) que se manda por WhatsApp, y la persona crea su propia contraseña. Nadie más la conoce. Para olvidos se genera un «Enlace de contraseña» (vence en 24 h): el super admin para cualquiera y el dueño para sus cajeros (Equipo). El dueño cambia su propia contraseña en Equipo → «Tu contraseña». Tabla `staff_access_links` (solo el hash SHA-256 del token; generar uno nuevo anula los anteriores; abrir el enlace no lo gasta, solo guardar la contraseña) |
 
 ### Advertencias de los planes gratuitos (tenerlas en cuenta)
 
@@ -95,7 +95,8 @@ Plataforma SaaS multi-negocio (multi-tenant) que se vende a emprendimientos (caf
 | Ver/crear/editar/suspender negocios | Todos | — | — | — |
 | Entrar a un negocio en modo "ver como" | Sí | — | — | — |
 | Editar programa (sellos, premio, diseño) | Todos | Su negocio | — | — |
-| Crear usuarios (dueños y cajeros) y cambiar contraseñas | Todos | — | — | — |
+| Crear usuarios (dueños y cajeros) | Todos | — | — | — |
+| Generar enlace para crear/cambiar contraseña (nadie ve ni escribe contraseñas ajenas) | Todos | Sus cajeros | — | — |
 | Desactivar/reactivar cajeros | Todos | Su negocio | — | — |
 | Ver lista de clientes y detalle | Todos | Su negocio | Solo búsqueda para sellar | — |
 | Escanear y sumar sello | Sí | Su negocio | Su negocio | — |
@@ -128,7 +129,7 @@ Plataforma SaaS multi-negocio (multi-tenant) que se vende a emprendimientos (caf
 
 1. Super admin crea el negocio: nombre, slug, logo, colores, zona horaria.
 2. Crea el programa: sellos requeridos (ej. 10), descripción del premio, cooldown.
-3. Crea el usuario del dueño con email y contraseña, y le entrega las credenciales (no se envían correos). Los cajeros también los crea el super admin desde el detalle del negocio.
+3. Crea el usuario del dueño con nombre y email y le manda por WhatsApp el enlace de invitación para que cree su contraseña (no se envían correos). Los cajeros también los crea el super admin desde el detalle del negocio, con el mismo enlace.
 4. El sistema crea la clase de Google Wallet del negocio (ver sección 11).
 5. El negocio queda con estado `active` y su enlace público `/n/[slug]` operativo.
 
@@ -604,6 +605,7 @@ Descarga: `GET /api/apple/pass/[accessToken]` devuelve el `.pkpass` con `Content
 src/app/
   page.tsx                         # portada de ventas: demo de sellos, por qué, cómo funciona, calculadora, planes con precio, preguntas; «Ingresar» arriba a la derecha lleva a /login. Los botones de compra y la prueba gratis de 15 días abren WhatsApp de ventas (`LEGAL.salesWhatsapp`)
   login/                           # login de staff (super_admin, owner, cashier)
+  clave/[token]/                   # crear o cambiar la contraseña del staff con el enlace de un solo uso
   privacidad/                      # política de privacidad
   terminos/                        # términos de uso
 
@@ -765,8 +767,8 @@ Trabajar **una tarea a la vez**, con commit al terminar cada una. Cada fase tien
 **Aceptación:** un owner puede operar su negocio completo sin ayuda del super admin.
 
 ### Fase 7 — Panel de super admin
-1. Lista y alta de negocios (crea negocio, programa, usuario owner con contraseña, crea clase de Google).
-   Detalle con clientes y tarjetas del negocio, y usuarios (crear, cambiar contraseña, desactivar).
+1. Lista y alta de negocios (crea negocio, programa, usuario owner con enlace de invitación, crea clase de Google).
+   Detalle con clientes y tarjetas del negocio, y usuarios (crear, enlace de contraseña, desactivar).
 2. Detalle: editar, suspender (una tarjeta de negocio suspendido no acepta sellos y muestra aviso), entrar como.
 3. Dashboard global y vista de auditoría.
 4. Indicador del modo de Google Wallet (demo/producción) y errores de sincronización recientes.
@@ -801,7 +803,7 @@ Trabajar **una tarea a la vez**, con commit al terminar cada una. Cada fase tien
 8. Tarjeta web siempre disponible; Wallet como extra sobre la misma tarjeta.
 9. Google Wallet primero (demo); Apple después, detrás de un feature flag.
 10. Supabase Free + Vercel Hobby al inicio.
-11. Sin envío de correos: el super admin crea todos los usuarios de staff con contraseña.
+11. Sin envío de correos: el super admin crea todos los usuarios de staff y cada persona crea su contraseña con un enlace de un solo uso que se manda por WhatsApp.
 12. El PIN temporal lo puede elegir el owner (opcional) o se genera aleatorio.
     La inscripción pide solo **nombre, celular y PIN** (no se pide correo).
 13. País de operación: **Colombia**. El cliente escribe su celular de 10 dígitos (con o sin espacios, con o sin +57) y se guarda en E.164 (+57…).

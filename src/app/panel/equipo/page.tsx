@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/panel/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getBusinessWithProgram } from "@/lib/auth/business";
 import { requireStaff } from "@/lib/auth/staff";
@@ -11,8 +11,10 @@ import { formatDate } from "@/lib/panel/format";
 import { planFeatures } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/types/db";
+import { AccessLinkButton } from "@/components/staff/access-link-card";
 import { DeleteCashierButton } from "@/components/staff/delete-cashier-button";
-import { deleteCashier, setCashierActive } from "./actions";
+import { cashierAccessLink, deleteCashier, setCashierActive } from "./actions";
+import { OwnPasswordForm } from "./own-password-form";
 
 export const metadata: Metadata = { title: "Equipo" };
 
@@ -83,6 +85,7 @@ export default async function TeamPage() {
                     <TableCell className="text-right">
                       {p.role === "cashier" ? (
                         <div className="inline-flex items-center gap-1">
+                          {p.is_active ? <AccessLinkButton userId={p.id} action={cashierAccessLink} /> : null}
                           <form action={setCashierActive} className="inline-flex items-center gap-2">
                             <input type="hidden" name="profileId" value={p.id} />
                             <input type="hidden" name="active" value={p.is_active ? "false" : "true"} />
@@ -135,8 +138,20 @@ export default async function TeamPage() {
           ) : null}
         </p>
         <p className="text-muted-foreground text-sm">
-          Para agregar un cajero, cambiarlo de sede o cambiar una contraseña, pídeselo al administrador de la plataforma.
+          Si un cajero olvidó su contraseña, toca «Enlace de contraseña» y mándale el enlace por WhatsApp: él mismo crea una
+          nueva y tú no la conoces. Para agregar un cajero o cambiarlo de sede, pídeselo al administrador de la plataforma.
         </p>
+        {!ctx.impersonating ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Tu contraseña</CardTitle>
+              <CardDescription>Solo tú la conoces. Cámbiala cuando quieras.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <OwnPasswordForm />
+            </CardContent>
+          </Card>
+        ) : null}
       </div>
     </>
   );

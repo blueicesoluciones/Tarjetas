@@ -6,6 +6,7 @@ import { BusinessFields, EMPTY_BUSINESS } from "@/components/admin/business-fiel
 import { Field } from "@/components/admin/fields";
 import { FormStatus } from "@/components/admin/form-status";
 import { EMPTY_PROGRAM, ProgramFields } from "@/components/admin/program-fields";
+import { AccessLinkCard } from "@/components/staff/access-link-card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { createBusiness, type AdminFormState } from "../actions";
@@ -21,6 +22,7 @@ export function NewBusinessForm() {
         </CardHeader>
         <CardContent className="space-y-4">
           <FormStatus error={state.error} success={state.success} />
+          {state.link ? <AccessLinkCard link={state.link} /> : null}
           <div className="flex flex-wrap gap-2">
             <Link href={`/admin/negocios/${state.createdId}`} className={buttonVariants()}>
               Ver negocio
@@ -58,12 +60,11 @@ export function NewBusinessForm() {
       <Card>
         <CardHeader>
           <CardTitle>Dueño</CardTitle>
-          <CardDescription>Usuario con el que el dueño ingresa a su panel. Entrégale estas credenciales.</CardDescription>
+          <CardDescription>Al crear el negocio te damos un enlace para mandarle por WhatsApp: con él el dueño crea su propia contraseña.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <Field label="Nombre completo" name="owner_name" required maxLength={80} />
           <Field label="Email (usuario para ingresar)" name="owner_email" type="email" required autoComplete="off" />
-          <Field label="Contraseña" name="owner_password" type="text" required minLength={8} autoComplete="new-password" />
         </CardContent>
       </Card>
 

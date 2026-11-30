@@ -12,7 +12,7 @@ import { formatDate } from "@/lib/admin/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Business, Profile, Program } from "@/types/db";
 import { DeleteCashierButton } from "@/components/staff/delete-cashier-button";
-import { deleteBusinessCashier, setUserActive } from "../actions";
+import { createUserAccessLink, deleteBusinessCashier, setUserActive } from "../actions";
 import { formatPhone } from "@/lib/domain/phone";
 import { planFeatures } from "@/lib/plans";
 import { appleConfig } from "@/lib/wallet/apple-config";
@@ -22,7 +22,8 @@ import { BIRTHDAY_REMINDER_ACTION, birthdayReminderAudience } from "@/lib/campai
 import { ApplePassForm, type ApplePassInfo } from "./apple-pass-form";
 import { BirthdayReminderForm } from "./birthday-reminder";
 import { BranchRow, CashierBranchSelect, CreateBranchForm } from "./branch-forms";
-import { BusinessEditForm, ChangePasswordForm, CreateUserForm, DeleteBusinessForm, ProgramEditForm } from "./forms";
+import { AccessLinkButton } from "@/components/staff/access-link-card";
+import { BusinessEditForm, CreateUserForm, DeleteBusinessForm, ProgramEditForm } from "./forms";
 
 export const metadata: Metadata = { title: "Detalle del negocio" };
 
@@ -423,7 +424,7 @@ export default async function BusinessDetailPage({ params, searchParams }: PageP
                     {multiBranch && branches.length > 0 && p.role === "cashier" ? (
                       <CashierBranchSelect userId={p.id} branchId={p.branch_id} branches={branchOptions} />
                     ) : null}
-                    <ChangePasswordForm userId={p.id} />
+                    {p.is_active ? <AccessLinkButton userId={p.id} action={createUserAccessLink} /> : null}
                     <form action={setUserActive}>
                       <input type="hidden" name="userId" value={p.id} />
                       <input type="hidden" name="active" value={p.is_active ? "false" : "true"} />
@@ -448,7 +449,8 @@ export default async function BusinessDetailPage({ params, searchParams }: PageP
               {planFeatures(business.plan).maxCashiers ?? "ilimitados"} cajeros activos.
             </p>
             <p className="mb-3 text-xs text-muted-foreground">
-              Entrégale el email y la contraseña a la persona. Ingresa en /login y la app la lleva a su panel o al escáner según su rol.
+              Al crearlo te damos un enlace para mandarle por WhatsApp: con él crea su propia contraseña (nadie más la conoce) y
+              luego ingresa en /login con su email. Si la olvida, genera un «Enlace de contraseña» nuevo.
             </p>
             <CreateUserForm
               businessId={business.id}
