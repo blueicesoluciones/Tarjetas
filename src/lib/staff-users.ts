@@ -52,23 +52,44 @@ export async function createStaffUser(input: StaffUserInput): Promise<StaffUserR
  * Elimina un cajero (su usuario de acceso y su perfil). Su historial de sellos se
  * conserva sin nombre. Con `businessId` solo elimina cajeros de ese negocio.
  */
-export async function deleteCashierUser(
+export function deleteCashierUser(profileId: string, businessId?: string) {
+  return deleteStaffUser(profileId, { businessId });
+}
+
+/**
+ * Elimina un usuario del negocio. Con `allowOwner` (solo el super admin) también
+ * dueños, siempre que el negocio conserve otro dueño activo: si no, nadie podría
+ * administrarlo. Sus sellos, canjes y auditoría se conservan sin nombre.
+ */
+export async function deleteStaffUser(
   profileId: string,
-  businessId?: string,
-): Promise<{ ok: true; businessId: string; fullName: string } | { ok: false; error: string }> {
+  opts: { businessId?: string; allowOwner?: boolean } = {},
+): Promise<{ ok: true; businessId: string; fullName: string; role: StaffRole } | { ok: false; error: string }> {
+  const { businessId, allowOwner = false } = opts;
   const admin = createAdminClient();
   const { data: profile } = await admin
     .from("profiles")
     .select("id, role, business_id, full_name")
     .eq("id", profileId)
     .maybeSingle<{ id: string; role: StaffRole; business_id: string | null; full_name: string }>();
-  if (!profile || profile.role !== "cashier" || !profile.business_id) return { ok: false, error: "Cajero no encontrado" };
-  if (businessId && profile.business_id !== businessId) return { ok: false, error: "Cajero no encontrado" };
+  const allowed = profile?.role === "cashier" || (allowOwner && profile?.role === "owner");
+  if (!profile || !allowed || !profile.business_id) return { ok: false, error: "Usuario no encontrado" };
+  if (businessId && profile.business_id !== businessId) return { ok: false, error: "Usuario no encontrado" };
+  if (profile.role === "owner") {
+    const { count } = await admin
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("business_id", profile.business_id)
+      .eq("role", "owner")
+      .eq("is_active", true)
+      .neq("id", profile.id);
+    if (!count) return { ok: false, error: "Es el único dueño activo: crea o activa otro dueño antes de eliminarlo" };
+  }
 
   const { error } = await admin.auth.admin.deleteUser(profileId);
   if (error) {
     console.error("[staff] deleteUser", error.message);
-    return { ok: false, error: "No se pudo eliminar el cajero" };
+    return { ok: false, error: "No se pudo eliminar el usuario" };
   }
-  return { ok: true, businessId: profile.business_id, fullName: profile.full_name };
+  return { ok: true, businessId: profile.business_id, fullName: profile.full_name, role: profile.role };
 }

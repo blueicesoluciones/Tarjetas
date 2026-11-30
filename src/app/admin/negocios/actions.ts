@@ -11,7 +11,7 @@ import { ACTING_BUSINESS_COOKIE, getStaffContext } from "@/lib/auth/staff";
 import { planFeatures } from "@/lib/plans";
 import { cashierLimitError } from "@/lib/plans-server";
 import { createAccessLink, type AccessLinkResult } from "@/lib/staff-access-links";
-import { createStaffUser, deleteCashierUser, staffUserSchema } from "@/lib/staff-users";
+import { createStaffUser, deleteStaffUser, staffUserSchema } from "@/lib/staff-users";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ensureProgramEverywhere, googleWallet, syncProgramCards } from "@/lib/wallet";
 import { expireGoogleWalletObject } from "@/lib/wallet/google";
@@ -435,11 +435,12 @@ export async function deleteBusiness(businessId: string, _prev: AdminFormState, 
   redirect(`/admin/negocios?eliminado=${encodeURIComponent(business.name)}`);
 }
 
-export async function deleteBusinessCashier(formData: FormData): Promise<void> {
+/** Elimina un cajero o un dueño (si el negocio conserva otro dueño activo). */
+export async function deleteBusinessUser(formData: FormData): Promise<void> {
   const ctx = await requireSuperAdmin();
   const parsed = z.object({ userId: z.guid() }).safeParse(Object.fromEntries(formData));
   if (!parsed.success) return;
-  const result = await deleteCashierUser(parsed.data.userId);
+  const result = await deleteStaffUser(parsed.data.userId, { allowOwner: true });
   if (!result.ok) return;
   await writeAudit({
     businessId: result.businessId,
@@ -447,7 +448,7 @@ export async function deleteBusinessCashier(formData: FormData): Promise<void> {
     action: "staff.delete",
     entityType: "profile",
     entityId: parsed.data.userId,
-    metadata: { full_name: result.fullName },
+    metadata: { full_name: result.fullName, role: result.role },
   });
   revalidatePath(`/admin/negocios/${result.businessId}`);
 }

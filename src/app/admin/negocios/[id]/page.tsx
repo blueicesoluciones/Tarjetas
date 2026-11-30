@@ -12,7 +12,7 @@ import { formatDate } from "@/lib/admin/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Business, Profile, Program } from "@/types/db";
 import { DeleteCashierButton } from "@/components/staff/delete-cashier-button";
-import { createUserAccessLink, deleteBusinessCashier, setUserActive } from "../actions";
+import { createUserAccessLink, deleteBusinessUser, setUserActive } from "../actions";
 import { formatPhone } from "@/lib/domain/phone";
 import { planFeatures } from "@/lib/plans";
 import { appleConfig } from "@/lib/wallet/apple-config";
@@ -433,9 +433,17 @@ export default async function BusinessDetailPage({ params, searchParams }: PageP
                       </Button>
                     </form>
                     {!p.is_active ? <Badge className="bg-muted text-muted-foreground">Inactivo</Badge> : null}
-                    {p.role === "cashier" ? (
-                      <DeleteCashierButton action={deleteBusinessCashier} fieldName="userId" profileId={p.id} name={p.full_name} />
-                    ) : null}
+                    <DeleteCashierButton
+                      action={deleteBusinessUser}
+                      fieldName="userId"
+                      profileId={p.id}
+                      name={p.full_name}
+                      disabledReason={
+                        p.role === "owner" && !(staff ?? []).some((o) => o.role === "owner" && o.is_active && o.id !== p.id)
+                          ? "Es el único dueño activo: crea o activa otro dueño antes de eliminarlo"
+                          : undefined
+                      }
+                    />
                   </div>
                 </li>
               ))}

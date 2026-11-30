@@ -98,6 +98,7 @@ Plataforma SaaS multi-negocio (multi-tenant) que se vende a emprendimientos (caf
 | Crear usuarios (dueños y cajeros) | Todos | — | — | — |
 | Generar enlace para crear/cambiar contraseña (nadie ve ni escribe contraseñas ajenas) | Todos | Sus cajeros | — | — |
 | Desactivar/reactivar cajeros | Todos | Su negocio | — | — |
+| Eliminar usuarios del negocio (los dueños solo si queda otro dueño activo) | Todos | Sus cajeros | — | — |
 | Ver lista de clientes y detalle | Todos | Su negocio | Solo búsqueda para sellar | — |
 | Escanear y sumar sello | Sí | Su negocio | Su negocio | — |
 | Sumar/restar sellos manualmente | Sí | Su negocio | — | — |
